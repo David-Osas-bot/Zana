@@ -24,7 +24,7 @@ const voices: Voice[] = [
         name: 'Chidinma Eze',
         role: 'Head of Engineering',
         company: 'Northgate Labs',
-        image: './public/testimonials/eze.jpg',
+        image: './testimonials/eze.jpg',
         fallback: 'linear-gradient(160deg, #3f3f3f 0%, #0a0a0a 100%)',
     },
     {
@@ -33,7 +33,7 @@ const voices: Voice[] = [
         name: 'Tunde Balogun',
         role: 'Product Lead',
         company: 'Fathom',
-        image: './public/testimonials/tunde.jpg',
+        image: './testimonials/tunde.jpg',
         fallback: 'linear-gradient(160deg, #505050 0%, #111111 100%)',
     },
     {
@@ -42,7 +42,7 @@ const voices: Voice[] = [
         name: 'Ifeoma Nwosu',
         role: 'VP Product',
         company: 'Latimer',
-        image: './public/testimonials/ifeoma.jpg',
+        image: './testimonials/ifeoma.jpg',
         fallback: 'linear-gradient(160deg, #2d2d2d 0%, #050505 100%)',
     },
     {
@@ -51,7 +51,7 @@ const voices: Voice[] = [
         name: 'Kelechi Adeyemi',
         role: 'Operations Manager',
         company: 'Brightpath Agency',
-        image: './public/testimonials/kelechi.jpg',
+        image: './testimonials/kelechi.jpg',
         fallback: 'linear-gradient(160deg, #464646 0%, #0d0d0d 100%)',
     },
     {
@@ -60,7 +60,7 @@ const voices: Voice[] = [
         name: 'Zainab Musa',
         role: 'Founder',
         company: 'Kora Studio',
-        image: './public/testimonials/zainab.jpg',
+        image: './testimonials/zainab.jpg',
         fallback: 'linear-gradient(160deg, #3a3a3a 0%, #090909 100%)',
     },
 ];
