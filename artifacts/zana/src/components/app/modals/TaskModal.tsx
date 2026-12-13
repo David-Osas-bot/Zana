@@ -20,6 +20,7 @@ type TaskModalProps = {
   task?: Task;
   initialStatus?: TaskInputStatus;
   members: Member[];
+  defaultAssigneeEmail?: string;
   close: () => void;
   after: () => void;
 };
@@ -40,7 +41,7 @@ const toLocalInput = (iso?: string | null) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
-export function TaskModal({ projectId, task, initialStatus, members, close, after }: TaskModalProps) {
+export function TaskModal({ projectId, task, initialStatus, members, defaultAssigneeEmail, close, after }: TaskModalProps) {
   const create = useCreateTask();
   const update = useUpdateTask();
   const qc = useQueryClient();
@@ -49,7 +50,8 @@ export function TaskModal({ projectId, task, initialStatus, members, close, afte
   const [selectedProject, setSelectedProject] = useState(projectId);
   const [title, setTitle] = useState(task?.title || '');
   const [description, setDescription] = useState(task?.description || '');
-  const [assigneeId, setAssigneeId] = useState(task?.assigneeId || '');
+  // null = not chosen yet, so the default assignee applies
+  const [picked, setPicked] = useState<string | null>(task ? task.assigneeId ?? '' : null);
   const [priority, setPriority] = useState(existing?.priority || 'medium');
   const [dueDate, setDueDate] = useState(toLocalInput(existing?.dueDate));
   const [reminder, setReminder] = useState(String(existing?.reminderOffsets?.[0] ?? ''));
@@ -60,6 +62,8 @@ export function TaskModal({ projectId, task, initialStatus, members, close, afte
   const people = ensureArray<Member>(
     board.data?.members ?? (selectedProject === projectId ? members : []),
   ).filter(m => m.status === 'active');
+
+  const assigneeId = picked ?? people.find(m => m.email === defaultAssigneeEmail)?.id ?? '';
 
   const projectOptions = ensureArray<{ id: string; name: string }>(projects.data)
     .map(p => ({ value: p.id, label: p.name }));
@@ -118,7 +122,7 @@ export function TaskModal({ projectId, task, initialStatus, members, close, afte
             {/* A saved task can't be moved: the API has no endpoint for it. */}
             <div className={`font-normal ${task ? 'pointer-events-none opacity-60' : ''}`}>
               <Dropdown full label="Project" value={selectedProject}
-                onChange={v => { setSelectedProject(v); setAssigneeId(''); }}
+                onChange={v => { setSelectedProject(v); setPicked(null); }}
                 options={projectOptions.length ? projectOptions : [{ value: projectId, label: 'Loading…' }]} />
             </div>
           </Field>
@@ -136,7 +140,7 @@ export function TaskModal({ projectId, task, initialStatus, members, close, afte
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Assignee">
               <div className="font-normal">
-                <Dropdown full label="Assignee" value={assigneeId} onChange={setAssigneeId}
+                <Dropdown full label="Assignee" value={assigneeId} onChange={setPicked}
                   options={[{ value: '', label: 'Unassigned' }, ...people.map(m => ({ value: m.id, label: m.name }))]} />
               </div>
             </Field>
