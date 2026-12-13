@@ -8,7 +8,8 @@ import SignIn from '@/pages/signin';
 import SignUp from '@/pages/signup';
 import Contact from '@/pages/contact';
 import Dashboard from './pages/dashboard';
-import ProjectBoard from '@/pages/project-board';
+import Projects from '@/pages/projects';
+import ProjectBoardPage from '@/pages/project-board-page';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
@@ -31,8 +32,11 @@ function AppRoutes() {
           <Route path="/signin" component={SignIn} />
           <Route path="/signup" component={SignUp} />
           <Route path="/contact" component={Contact} />
-          <Route path="/project/:projectId">
-            {user ? <ProjectBoard /> : <Redirect to="/signin" />}
+          <Route path="/projects">
+            {user ? <Projects /> : <Redirect to="/signin" />}
+          </Route>
+          <Route path="/project/:id">
+            {user ? <ProjectBoardPage /> : <Redirect to="/signin" />}
           </Route>
           <Route component={NotFound} />
         </Switch>

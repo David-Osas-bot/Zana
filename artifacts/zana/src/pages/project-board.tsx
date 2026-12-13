@@ -1,247 +1,198 @@
-import { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import {
-  useDeleteProject,
-  useDeleteTask,
-  useGetProject,
-  useListProjectMembers,
-  useUpdateProject,
-  useUpdateTask,
-  getGetOverviewQueryKey,
-  getGetProjectQueryKey,
-  getListProjectsQueryKey,
-} from '@workspace/api-client-react';
-import type { Member, Task, TaskInputStatus, TaskUpdateStatus } from '@workspace/api-client-react';
-import { ArrowLeft, MoreHorizontal, Plus, Settings2, Users, X } from 'lucide-react';
-import { Link, useLocation, useParams } from 'wouter';
-import { ensureArray } from '@/lib/ensure-array';
-import { columns, type Modal } from '@/lib/board';
-import { Shell } from '@/components/app/Shell';
-import { Avatar } from '@/components/app/Avatar';
-import { LoadingState } from '@/components/app/LoadingState';
-import { ErrorState } from '@/components/app/ErrorState';
-import { TaskCard } from '@/components/app/TaskCard';
-import { TaskModal } from '@/components/app/modals/TaskModal';
-import { MembersModal } from '@/components/app/modals/MembersModal';
-import { ConfirmModal } from '@/components/app/modals/ConfirmModal';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowUpDown, Calendar, CheckCircle2, ChevronRight, CircleDashed, Clock, GripVertical, LayoutGrid, List, Plus, Search, Settings2, Users } from 'lucide-react';
+import { Link } from 'wouter';
+import { Dropdown, card, focus, initials, muted } from '@/components/app/AppShell';
 
-export default function ProjectBoard() {
-  const { projectId = '' } = useParams<{ projectId: string }>();
-  const board = useGetProject(projectId);
-  const memberQuery = useListProjectMembers(projectId);
-  const updateProject = useUpdateProject();
-  const deleteProject = useDeleteProject();
-  const deleteTask = useDeleteTask();
-  const updateTask = useUpdateTask();
-  const qc = useQueryClient();
-  const [, setLocation] = useLocation();
-  const [modal, setModal] = useState<Modal>(null);
-  const [editing, setEditing] = useState<Task>();
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [editingProject, setEditingProject] = useState(false);
-  const [projectName, setProjectName] = useState('');
+/* ---------- Data contract: map your API objects into these shapes (see adapter note) ---------- */
+export type BoardStatus = 'not_started' | 'in_progress' | 'completed';
+export type BoardTask = {
+  id: string | number; title: string; description?: string | null; status: BoardStatus;
+  priority?: 'low' | 'medium' | 'high' | 'urgent'; assignee?: { name: string } | null; dueDate?: string | null; createdAt?: string;
+};
+export type BoardProject = {
+  id: string | number; name: string; description?: string | null; status?: string;
+  dueDate?: string | null; createdAt?: string | null; members?: { name: string }[];
+};
 
-  const [confirmDeleteProject, setConfirmDeleteProject] = useState(false);
-  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+const columns: { key: BoardStatus; label: string; icon: ReactNode }[] = [
+  { key: 'not_started', label: 'Not started', icon: <CircleDashed size={18} /> },
+  { key: 'in_progress', label: 'In progress', icon: <Clock size={18} /> },
+  { key: 'completed', label: 'Completed', icon: <CheckCircle2 size={18} /> },
+];
+const statusOptions = columns.map(c => ({ value: c.key, label: c.label }));
+const rank = { urgent: 0, high: 1, medium: 2, low: 3 };
+const prio: Record<string, string> = {
+  urgent: 'bg-[var(--z-inv)] text-[var(--z-invfg)]',
+  high: 'border border-[var(--z-fg)] text-[var(--z-fg)]',
+  medium: 'bg-[var(--z-soft)] text-[var(--z-fg)]',
+  low: 'border border-dashed border-[var(--z-line2)] text-[var(--z-muted)]',
+};
+const fmt = (iso: string) => {
+  const d = new Date(iso);
+  const date = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return d.getHours() || d.getMinutes() ? `${date}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : date;
+};
+const Avatar = ({ name }: { name: string }) => (
+  <span title={name} className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[var(--z-line2)] bg-[var(--z-soft)] text-[10px] font-semibold text-[var(--z-fg)]">{initials(name)}</span>
+);
+const Pill = ({ p }: { p?: string }) => (p ? <span className={`rounded-md px-2.5 py-1 text-[11px] font-medium capitalize ${prio[p]}`}>{p}</span> : null);
 
-  const members = useMemo(() => {
-    const fetchedMembers = ensureArray<Member>(memberQuery.data);
-    return fetchedMembers.length ? fetchedMembers : board.data?.members || [];
-  }, [memberQuery.data, board.data?.members]);
+export default function ProjectBoardView({ project, tasks, onAddTask, onStatusChange, onOpenTask, onSettings }: {
+  project: BoardProject; tasks: BoardTask[];
+  onAddTask: (status?: BoardStatus) => void;
+  onStatusChange: (task: BoardTask, status: BoardStatus) => void;
+  onOpenTask?: (task: BoardTask) => void;
+  onSettings?: () => void;
+}) {
+  const [view, setView] = useState<'board' | 'list'>('board');
+  const [q, setQ] = useState('');
+  const [who, setWho] = useState('all');
+  const [sort, setSort] = useState('manual');
+  const [dragId, setDragId] = useState<string | number | null>(null);
+  const [over, setOver] = useState<BoardStatus | null>(null);
 
-  const tasks = board.data?.tasks || [];
+  const total = tasks.length;
+  const done = tasks.filter(t => t.status === 'completed').length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const members = project.members ?? [];
 
-  const grouped = useMemo(() => columns.reduce((acc, c) => ({
-    ...acc,
-    [c.key]: tasks.filter(t => t.status === c.key)
-  }), {} as Record<TaskInputStatus, Task[]>), [tasks]);
+  const shown = useMemo(() => {
+    const out = tasks.filter(t =>
+      `${t.title} ${t.description ?? ''}`.toLowerCase().includes(q.toLowerCase()) && (who === 'all' || t.assignee?.name === who));
+    if (sort === 'due') out.sort((a, b) => (a.dueDate ? +new Date(a.dueDate) : Infinity) - (b.dueDate ? +new Date(b.dueDate) : Infinity));
+    if (sort === 'priority') out.sort((a, b) => (rank[a.priority ?? 'low'] ?? 3) - (rank[b.priority ?? 'low'] ?? 3));
+    return out;
+  }, [tasks, q, who, sort]);
 
-  if (board.isLoading) return <Shell><LoadingState /></Shell>;
-  if (board.isError || !board.data) return <Shell><ErrorState retry={() => board.refetch()} /></Shell>;
-
-  const project = board.data.project;
-
-  const move = (task: Task, status: TaskInputStatus) => {
-    if (task.status === status) return;
-
-    const queryKey = getGetProjectQueryKey(projectId);
-    const previous = qc.getQueryData(queryKey);
-
-    qc.setQueryData(queryKey, (old: any) => {
-      if (!old) return old;
-      return {
-        ...old,
-        tasks: (old.tasks || []).map((t: Task) =>
-          t.id === task.id ? { ...t, status } : t
-        ),
-      };
-    });
-
-    updateTask.mutate(
-      { projectId, taskId: task.id, data: { status: status as TaskUpdateStatus } },
-      {
-        onError: () => {
-          qc.setQueryData(queryKey, previous);
-        },
-        onSettled: () => {
-          qc.invalidateQueries({ queryKey: getGetOverviewQueryKey() });
-        },
-      }
-    );
+  const due = (t: BoardTask) => {
+    if (!t.dueDate) return null;
+    const late = t.status !== 'completed' && new Date(t.dueDate) < new Date();
+    return <span className={`text-xs ${late ? 'font-semibold' : muted}`}>{late ? 'Overdue · ' : ''}{fmt(t.dueDate)}</span>;
   };
-
-  const removeProject = () => {
-    setConfirmDeleteProject(true);
-  };
-
-  const handleExecuteDeleteProject = () => {
-    deleteProject.mutate({ projectId }, {
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
-        qc.invalidateQueries({ queryKey: getGetOverviewQueryKey() });
-        setLocation('/');
-      }
-    });
-  };
-
-  const handleExecuteDeleteTask = () => {
-    if (!taskToDelete) return;
-
-    deleteTask.mutate(
-      { projectId, taskId: taskToDelete.id },
-      {
-        onSuccess: () => {
-          qc.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
-          qc.invalidateQueries({ queryKey: getGetOverviewQueryKey() });
-          setTaskToDelete(null);
-        },
-      }
-    );
-  };
+  const statusDd = (t: BoardTask) => (
+    <Dropdown full label={`Status of ${t.title}`} value={t.status} onChange={v => onStatusChange(t, v as BoardStatus)} options={statusOptions} />
+  );
 
   return (
-    <Shell>
-      <div className="content">
-        <Link href="/" className="back-link" data-testid="link-back-overview">
-          <ArrowLeft size={13} /> All projects
-        </Link>
-        <div className="board-heading">
-          <div>
-            {editingProject ? (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  value={projectName || project.name}
-                  autoFocus
-                  onChange={e => setProjectName(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' && projectName.trim()) {
-                      updateProject.mutate({ projectId, data: { name: projectName.trim() } }, {
-                        onSuccess: () => {
-                          qc.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
-                          setEditingProject(false);
-                        }
-                      });
-                    }
-                  }}
-                  style={{ fontSize: 42, fontWeight: 800, letterSpacing: '-.08em', background: 'transparent', border: 0, borderBottom: '1px solid #111', outline: 0, maxWidth: '100%' }}
-                  data-testid="input-project-title"
-                />
-                <button className="icon-button" onClick={() => setEditingProject(false)} data-testid="button-cancel-project-edit">
-                  <X size={15} />
-                </button>
+    <div className="space-y-5">
+      <nav className={`flex items-center gap-2 text-sm ${muted}`} aria-label="Breadcrumb">
+        <ArrowLeft size={15} /><Link href="/projects" className={`hover:underline ${focus}`}>Projects</Link>
+        <ChevronRight size={14} /><span className="font-medium text-[var(--z-fg)]">{project.name}</span>
+      </nav>
+
+      {/* Header card */}
+      <section className={`${card} overflow-hidden`}>
+        <div className="p-6 lg:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-3xl font-semibold tracking-tight">{project.name}</h2>
+                <span className="rounded-full border border-[var(--z-fg)] px-3 py-1 text-xs font-medium capitalize">{project.status ?? 'Active'}</span>
               </div>
-            ) : (
-              <h1 data-testid="text-project-name">{project.name}</h1>
-            )}
-            <p>{project.description || 'A focused space for the work ahead.'}</p>
-          </div>
-          <div className="board-actions">
-            <button className="button secondary" onClick={() => setModal('members')} data-testid="button-manage-members">
-              <Users size={14} /> Members <span>{members.length}</span>
-            </button>
-            <button className="button" onClick={() => { setEditing(undefined); setModal('task'); }} data-testid="button-new-task">
-              <Plus size={14} /> New task
-            </button>
-            <button className="icon-button" onClick={() => setEditingProject(true)} title="Edit project" data-testid="button-edit-project">
-              <Settings2 size={16} />
-            </button>
-            <button className="icon-button" onClick={removeProject} title="Delete project" data-testid="button-delete-project">
-              <MoreHorizontal size={17} />
-            </button>
+              {project.description && <p className={`mt-3 max-w-3xl text-sm ${muted}`}>{project.description}</p>}
+              <div className={`mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs ${muted}`}>
+                {project.dueDate && <span className="flex items-center gap-2"><Calendar size={14} />Due {fmt(project.dueDate)}</span>}
+                <span className="flex items-center gap-2"><Users size={14} />{members.length || 1} {members.length === 1 || !members.length ? 'collaborator' : 'collaborators'}</span>
+                {project.createdAt && <span>Created {fmt(project.createdAt)}</span>}
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex -space-x-2">{members.slice(0, 4).map(m => <span key={m.name} className="rounded-full border-2 border-[var(--z-surface)]"><Avatar name={m.name} /></span>)}</div>
+              {onSettings && <button onClick={onSettings} className={`flex h-11 items-center gap-2 rounded-xl border border-[var(--z-line2)] px-4 text-sm font-medium hover:bg-[var(--z-soft)] ${focus}`}><Settings2 size={16} />Settings</button>}
+              <button onClick={() => onAddTask()} data-testid="button-new-task" className={`flex h-11 items-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 ${focus}`}><Plus size={16} />Add task</button>
+            </div>
           </div>
         </div>
+        <dl className="grid grid-cols-2 divide-x divide-y divide-[var(--z-line)] border-t border-[var(--z-line)] lg:grid-cols-4 lg:divide-y-0">
+          {[['Overall progress', `${pct}%`], ['Open tasks', total - done], ['Completed', done], ['Total tasks', total]].map(([l, v]) => (
+            <div key={l} className="px-6 py-5 lg:px-8"><dd className="text-2xl font-semibold tabular-nums">{v}</dd><dt className={`mt-1 text-xs ${muted}`}>{l}</dt></div>
+          ))}
+        </dl>
+      </section>
 
-        <div className="board">
-          {columns.map(column => (
-            <div
-              className={`column ${dragging ? 'drag-over' : ''}`}
-              key={column.key}
-              onDragOver={e => e.preventDefault()}
-              onDrop={() => {
-                const task = tasks.find(t => t.id === dragging);
-                if (task) move(task, column.key);
-                setDragging(null);
-              }}
-              data-testid={`column-${column.key}`}
-            >
-              <div className="column-head">
-                <span className="column-title">
-                  <span className="project-dot" style={{ position: 'static', width: 6, height: 6 }} />
-                  {column.label}
-                </span>
-                <span className="column-number">{String(grouped[column.key].length).padStart(2, '0')}</span>
-              </div>
-              <div className="task-stack">
-                {grouped[column.key].map(task => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    onEdit={() => { setEditing(task); setModal('task'); }}
-                    onDelete={() => setTaskToDelete(task)}
-                    onDragStart={() => setDragging(task.id)}
-                    move={status => move(task, status)}
-                  />
-                ))}
-              </div>
-              <button className="add-task" onClick={() => { setEditing(undefined); setModal('task'); }} data-testid={`button-add-task-${column.key}`}>
-                <Plus size={14} /> Add task
-              </button>
-            </div>
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="tablist" className="flex rounded-xl border border-[var(--z-line)] bg-[var(--z-surface)] p-1">
+          {([['board', 'Board', <LayoutGrid size={15} key="b" />], ['list', 'List', <List size={15} key="l" />]] as const).map(([k, l, i]) => (
+            <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)}
+              className={`flex h-10 items-center gap-2 rounded-lg px-4 text-sm ${focus} ${view === k ? 'bg-[var(--z-inv)] font-semibold text-[var(--z-invfg)]' : 'text-[var(--z-muted)] hover:text-[var(--z-fg)]'}`}>{i}{l}</button>
           ))}
         </div>
-
-        <div className="members-strip">
-          <div className="member-stack">
-            {members.slice(0, 5).map(m => <Avatar key={m.id} initials={m.initials} />)}
-          </div>
-          <span className="members-label">{members.length} {members.length === 1 ? 'person' : 'people'} on this project</span>
-        </div>
+        <label className="relative min-w-[220px] flex-1">
+          <Search size={16} className={`absolute left-4 top-1/2 -translate-y-1/2 ${muted}`} />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search this project…"
+            className={`h-12 w-full rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] pl-10 pr-4 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] ${focus}`} />
+        </label>
+        <Dropdown label="Filter by assignee" icon={<Users size={16} />} value={who} onChange={setWho}
+          options={[{ value: 'all', label: 'All assignees' }, ...members.map(m => ({ value: m.name, label: m.name }))]} />
+        <Dropdown label="Sort tasks" icon={<ArrowUpDown size={16} />} value={sort} onChange={setSort}
+          options={[{ value: 'manual', label: 'Manual order' }, { value: 'due', label: 'Due date' }, { value: 'priority', label: 'Priority' }]} />
       </div>
 
-      {modal === 'task' && <TaskModal projectId={projectId} task={editing} members={members} close={() => setModal(null)} after={() => setModal(null)} />}
-      {modal === 'members' && <MembersModal projectId={projectId} members={members} close={() => setModal(null)} />}
-
-      {confirmDeleteProject && (
-        <ConfirmModal
-          title={`Delete "${project.name}"?`}
-          description="This will permanently delete the project and all of its tasks. This action cannot be undone."
-          confirmText="Delete project"
-          isPending={deleteProject.isPending}
-          onConfirm={handleExecuteDeleteProject}
-          onClose={() => setConfirmDeleteProject(false)}
-        />
+      {view === 'board' ? (
+        <div className="grid gap-5 lg:grid-cols-3">
+          {columns.map(c => {
+            const items = shown.filter(t => t.status === c.key);
+            return (
+              <section key={c.key} aria-label={c.label}
+                onDragOver={e => { e.preventDefault(); setOver(c.key); }} onDragLeave={() => setOver(null)}
+                onDrop={() => { const t = tasks.find(x => x.id === dragId); if (t && t.status !== c.key) onStatusChange(t, c.key); setDragId(null); setOver(null); }}
+                className={`${card} flex min-h-[320px] flex-col p-4 transition ${over === c.key ? 'border-[var(--z-fg)]' : ''}`}>
+                <header className="flex items-center gap-3 px-2 py-2">
+                  {c.icon}<h3 className="font-semibold">{c.label}</h3>
+                  <span className="rounded-full bg-[var(--z-soft)] px-2 py-0.5 text-xs tabular-nums">{items.length}</span>
+                  <button onClick={() => onAddTask(c.key)} aria-label={`Add task to ${c.label}`} className={`ml-auto grid h-8 w-8 place-items-center rounded-lg hover:bg-[var(--z-soft)] ${focus}`}><Plus size={16} /></button>
+                </header>
+                <div className="mt-2 flex-1 space-y-3">
+                  {items.map(t => (
+                    <article key={t.id} draggable onDragStart={() => setDragId(t.id)} onDragEnd={() => { setDragId(null); setOver(null); }}
+                      className={`rounded-xl border border-[var(--z-line)] bg-[var(--z-surface)] p-4 ${dragId === t.id ? 'opacity-40' : ''}`}>
+                      <div className="flex items-start gap-2">
+                        <GripVertical size={15} className={`mt-0.5 shrink-0 cursor-grab ${muted}`} aria-hidden />
+                        <button onClick={() => onOpenTask?.(t)} className={`min-w-0 flex-1 text-left text-sm font-semibold ${focus}`}>{t.title}</button>
+                        <Pill p={t.priority} />
+                      </div>
+                      {t.description && <p className={`mt-2 line-clamp-2 text-xs ${muted}`}>{t.description}</p>}
+                      <div className="mt-4 flex items-center justify-between gap-3">
+                        {t.assignee ? <Avatar name={t.assignee.name} /> : <span />}{due(t)}
+                      </div>
+                      <div className="mt-3 border-t border-[var(--z-line)] pt-3">{statusDd(t)}</div>
+                    </article>
+                  ))}
+                  <button onClick={() => onAddTask(c.key)} className={`flex h-11 w-full items-center gap-2 rounded-xl border border-dashed border-[var(--z-line2)] px-4 text-sm ${muted} hover:border-[var(--z-fg)] hover:text-[var(--z-fg)] ${focus}`}><Plus size={15} />Add task</button>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={`${card} overflow-x-auto`}>
+          <div className="min-w-[860px]">
+            <div className={`grid grid-cols-[2.2fr_1.2fr_.8fr_1fr_1fr] gap-4 border-b border-[var(--z-line)] px-6 py-4 text-[11px] font-medium uppercase tracking-wider ${muted}`}>
+              <span>Task</span><span>Status</span><span>Priority</span><span>Assignee</span><span>Due date</span>
+            </div>
+            {shown.map(t => (
+              <div key={t.id} className="grid grid-cols-[2.2fr_1.2fr_.8fr_1fr_1fr] items-center gap-4 border-b border-[var(--z-line)] px-6 py-4 last:border-0">
+                <button onClick={() => onOpenTask?.(t)} className={`min-w-0 text-left ${focus}`}>
+                  <div className="truncate text-sm font-semibold">{t.title}</div>
+                  {t.description && <div className={`truncate text-xs ${muted}`}>{t.description}</div>}
+                </button>
+                <div>{statusDd(t)}</div>
+                <div><Pill p={t.priority} /></div>
+                <div className="flex items-center gap-2 text-sm">{t.assignee && <><Avatar name={t.assignee.name} />{t.assignee.name}</>}</div>
+                <div>{due(t)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
-      {taskToDelete && (
-        <ConfirmModal
-          title={`Delete "${taskToDelete.title}"?`}
-          description="This will permanently delete this task from the project. This action cannot be undone."
-          confirmText="Delete task"
-          isPending={deleteTask.isPending}
-          onConfirm={handleExecuteDeleteTask}
-          onClose={() => setTaskToDelete(null)}
-        />
+      {!shown.length && (
+        <div className="grid place-items-center rounded-2xl border border-dashed border-[var(--z-line2)] px-6 py-14 text-center">
+          <h3 className="font-semibold">{tasks.length ? 'No tasks match your filters' : 'No tasks yet'}</h3>
+          <p className={`mt-1 text-sm ${muted}`}>{tasks.length ? 'Try a different search or assignee.' : 'Add the first task to get this project moving.'}</p>
+        </div>
       )}
-    </Shell>
+    </div>
   );
 }

@@ -14,12 +14,13 @@ import { columns, type TaskWithReminder } from '@/lib/board';
 type TaskModalProps = {
   projectId: string;
   task?: Task;
+  initialStatus?: TaskInputStatus;
   members: Member[];
   close: () => void;
   after: () => void;
 };
 
-export function TaskModal({ projectId, task, members, close, after }: TaskModalProps) {
+export function TaskModal({ projectId, task, initialStatus, members, close, after }: TaskModalProps) {
   const create = useCreateTask();
   const update = useUpdateTask();
   const qc = useQueryClient();
