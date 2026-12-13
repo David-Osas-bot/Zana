@@ -37,7 +37,7 @@ const nav = [
     { label: 'My tasks', href: '/tasks', icon: CheckSquare, section: 'Workspace' },
     { label: 'Projects', href: '/projects', icon: FolderKanban, section: 'Workspace' },
     { label: 'Team members', href: '/team', icon: Users, section: 'Organization' },
-    { label: 'Activity', href: '/', icon: ActivityIcon, section: 'Organization' },
+    { label: 'Activity', href: '/activity', icon: ActivityIcon, section: 'Organization' },
     { label: 'Settings', href: '/', icon: Settings, section: 'Organization' },
 ];
 

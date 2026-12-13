@@ -13,6 +13,7 @@ import ProjectBoardPage from '@/pages/project-board-page';
 import NotFound from '@/pages/not-found';
 import Tasks from '@/pages/tasks';
 import Team from '@/pages/team';
+import ActivityPage from '@/pages/activity';
 
 const queryClient = new QueryClient();
 
@@ -45,6 +46,9 @@ function AppRoutes() {
           </Route>
           <Route path="/team">
             {user ? <Team /> : <Redirect to="/signin" />}
+          </Route>
+          <Route path="/activity">
+            {user ? <ActivityPage /> : <Redirect to="/signin" />}
           </Route>
           <Route component={NotFound} />
         </Switch>
