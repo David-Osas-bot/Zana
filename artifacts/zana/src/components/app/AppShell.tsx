@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCreateProject } from '@workspace/api-client-react';
+import { useCreateProject, useGetMe } from '@workspace/api-client-react';
 import type { Project } from '@workspace/api-client-react';
 import {
     Activity as ActivityIcon, Bell, Check, CheckSquare, ChevronDown, FolderKanban, FolderPlus, LayoutGrid, Menu, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, Users, X, Zap,
 } from 'lucide-react';
 import { Link } from 'wouter';
+
+import { UserAvatar } from './UserAvatar';
+
 
 /* ---------- Optional fields: rendered only when the API returns them ---------- */
 export type ProjectX = Project & { completedTaskCount?: number; status?: string; members?: string[] };
@@ -38,12 +41,15 @@ const nav = [
     { label: 'Projects', href: '/projects', icon: FolderKanban, section: 'Workspace' },
     { label: 'Team members', href: '/team', icon: Users, section: 'Organization' },
     { label: 'Activity', href: '/activity', icon: ActivityIcon, section: 'Organization' },
-    { label: 'Settings', href: '/', icon: Settings, section: 'Organization' },
+    { label: 'Settings', href: '/settings', icon: Settings, section: 'Organization' },
 ];
 
 function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean; close: () => void; extra: Extra; collapsed: boolean; activeLabel: string }) {
     // On desktop the sidebar collapses to an icon rail; on mobile it is a slide-in drawer.
     const fade = `whitespace-nowrap transition-opacity duration-200 ${collapsed ? 'lg:pointer-events-none lg:opacity-0' : 'opacity-100 delay-100'}`;
+    const { data: me } = useGetMe();
+    let workspaceName: string | undefined;
+    try { workspaceName = localStorage.getItem('zana-workspace-name') ?? undefined; } catch { /* storage unavailable */ }
     return (
         <>
             <div className={`fixed inset-0 z-30 bg-black/60 transition-opacity duration-300 lg:hidden ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`} onClick={close} aria-hidden />
@@ -62,7 +68,7 @@ function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean
                 </div>
 
                 <button title={extra.workspaceName ?? 'Personal workspace'} className={`mt-6 flex items-center gap-3 rounded-xl border border-neutral-800 p-2 text-left ${focus}`}>
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-neutral-800 text-xs font-semibold text-white">{initials(extra.workspaceName ?? 'Workspace')}</span>
+                    <UserAvatar email={me?.email} name={extra.workspaceName ?? 'Workspace'} className="h-9 w-9 rounded-lg bg-neutral-800 text-xs text-white" />
                     <span className={`min-w-0 flex-1 ${fade}`}>
                         <span className="block truncate text-sm font-medium text-white">{extra.workspaceName ?? 'Personal workspace'}</span>
                         <span className="block text-xs text-neutral-400">Workspace</span>
