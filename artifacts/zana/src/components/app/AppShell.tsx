@@ -174,7 +174,7 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
     useEffect(() => { try { localStorage.setItem('zana-theme', theme); } catch { /* storage unavailable */ } }, [theme]);
     const [menu, setMenu] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
-    const iconBtn = `grid h-11 w-11 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] hover:bg-[var(--z-soft)] ${focus}`;
+    const iconBtn = `grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] hover:bg-[var(--z-soft)] sm:h-11 sm:w-11 ${focus}`;
     const next = theme === 'dark' ? 'light' : 'dark';
 
     return (
@@ -182,19 +182,21 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
             <ThemeStyle />
             <Sidebar open={menu} close={() => setMenu(false)} extra={extra} collapsed={collapsed} activeLabel={activeLabel} />
             <div className="min-w-0 flex-1">
-                <header className="sticky top-0 z-20 flex flex-wrap items-center gap-4 border-b border-[var(--z-line)] bg-[var(--z-surface)] px-5 py-4 text-[var(--z-fg)] lg:px-8">
-                    <button className={`lg:hidden ${focus}`} onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
-                    <button className={`hidden h-10 w-10 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] hover:bg-[var(--z-soft)] lg:grid ${focus}`}
+                <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-[var(--z-line)] bg-[var(--z-surface)] px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] text-[var(--z-fg)] sm:gap-4 sm:px-5 lg:px-8">
+                    <button className={`shrink-0 lg:hidden ${focus}`} onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
+                    <button className={`hidden h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] hover:bg-[var(--z-soft)] lg:grid ${focus}`}
                         onClick={() => setCollapsed(c => !c)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
                         {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
                     </button>
+
                     <div className="min-w-0 flex-1">
-                        {eyebrow && <div className={`text-xs ${muted}`}>{eyebrow}</div>}
-                        <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
-                        {subtitle && <p className={`hidden text-sm sm:block ${muted}`}>{subtitle}</p>}
+                        {eyebrow && <div className={`truncate text-xs ${muted}`}>{eyebrow}</div>}
+                        <h1 className="truncate text-lg font-semibold tracking-tight sm:text-2xl">{title}</h1>
+                        {subtitle && <p className={`hidden truncate text-sm md:block ${muted}`}>{subtitle}</p>}
                     </div>
+
                     {search && (
-                        <label className="relative hidden md:block">
+                        <label className="relative hidden xl:block">
                             <Search size={16} className={`absolute left-3 top-1/2 -translate-y-1/2 ${muted}`} />
                             <input value={search.value} onChange={e => search.onChange(e.target.value)} placeholder={search.placeholder ?? 'Search'}
                                 className={`h-11 w-64 rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] pl-9 pr-3 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] ${focus}`} />
@@ -205,13 +207,12 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
                     </button>
                     <button className={iconBtn} aria-label="Notifications"><Bell size={17} /></button>
                     {onCreate && (
-                        <button onClick={onCreate} data-testid="button-new-project"
-                            className={`flex h-11 items-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 ${focus}`}>
-                            <Plus size={16} /> Create project
+                        <button onClick={onCreate} data-testid="button-new-project" aria-label="Create project"
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--z-inv)] text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 sm:h-11 sm:w-auto sm:px-5 ${focus}`}>
+                            <Plus size={16} /> <span className="hidden sm:inline">Create project</span>
                         </button>
                     )}
-                </header>
-                <main className="mx-auto max-w-[1400px] space-y-5 p-5 lg:p-8">{children}</main>
+                </header>                <main className="mx-auto max-w-[1400px] space-y-5 p-5 lg:p-8">{children}</main>
             </div>
         </div>
     );
