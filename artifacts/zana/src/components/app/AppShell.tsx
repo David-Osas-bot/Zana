@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCreateProject, useGetMe } from '@workspace/api-client-react';
+import { useCreateProject, useDeleteProject } from '@workspace/api-client-react';
 import type { Project } from '@workspace/api-client-react';
 import {
     Activity as ActivityIcon, Bell, Check, CheckSquare, ChevronDown, FolderKanban, FolderPlus, LayoutGrid, Menu, Moon,
-    PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, Users, X, Zap,
+    PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, Trash2, TriangleAlert, Users, X, Zap,
 } from 'lucide-react';
 import { Link } from 'wouter';
-
-import { UserAvatar } from './UserAvatar';
-
 
 /* ---------- Optional fields: rendered only when the API returns them ---------- */
 export type ProjectX = Project & { completedTaskCount?: number; status?: string; members?: string[] };
@@ -37,19 +34,16 @@ export const statusOf = (p: ProjectX) =>
 
 const nav = [
     { label: 'Overview', href: '/', icon: LayoutGrid, section: 'Workspace' },
-    { label: 'My tasks', href: '/tasks', icon: CheckSquare, section: 'Workspace' },
+    { label: 'My tasks', href: '/', icon: CheckSquare, section: 'Workspace' },
     { label: 'Projects', href: '/projects', icon: FolderKanban, section: 'Workspace' },
-    { label: 'Team members', href: '/team', icon: Users, section: 'Organization' },
-    { label: 'Activity', href: '/activity', icon: ActivityIcon, section: 'Organization' },
-    { label: 'Settings', href: '/settings', icon: Settings, section: 'Organization' },
+    { label: 'Team members', href: '/', icon: Users, section: 'Organization' },
+    { label: 'Activity', href: '/', icon: ActivityIcon, section: 'Organization' },
+    { label: 'Settings', href: '/', icon: Settings, section: 'Organization' },
 ];
 
 function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean; close: () => void; extra: Extra; collapsed: boolean; activeLabel: string }) {
     // On desktop the sidebar collapses to an icon rail; on mobile it is a slide-in drawer.
     const fade = `whitespace-nowrap transition-opacity duration-200 ${collapsed ? 'lg:pointer-events-none lg:opacity-0' : 'opacity-100 delay-100'}`;
-    const { data: me } = useGetMe();
-    let workspaceName: string | undefined;
-    try { workspaceName = localStorage.getItem('zana-workspace-name') ?? undefined; } catch { /* storage unavailable */ }
     return (
         <>
             <div className={`fixed inset-0 z-30 bg-black/60 transition-opacity duration-300 lg:hidden ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`} onClick={close} aria-hidden />
@@ -68,7 +62,7 @@ function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean
                 </div>
 
                 <button title={extra.workspaceName ?? 'Personal workspace'} className={`mt-6 flex items-center gap-3 rounded-xl border border-neutral-800 p-2 text-left ${focus}`}>
-                    <UserAvatar email={me?.email} name={extra.workspaceName ?? 'Workspace'} className="h-9 w-9 rounded-lg bg-neutral-800 text-xs text-white" />
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-neutral-800 text-xs font-semibold text-white">{initials(extra.workspaceName ?? 'Workspace')}</span>
                     <span className={`min-w-0 flex-1 ${fade}`}>
                         <span className="block truncate text-sm font-medium text-white">{extra.workspaceName ?? 'Personal workspace'}</span>
                         <span className="block text-xs text-neutral-400">Workspace</span>
@@ -114,7 +108,7 @@ function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean
 export function Dropdown({ value, onChange, options, label, icon, full, up, sm }: {
     value: string; onChange: (v: string) => void; label: string; icon?: ReactNode; full?: boolean; up?: boolean; sm?: boolean;
     options: { value: string; label: string; hint?: string | number }[];
-}){
+}) {
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
     const ref = useRef<HTMLDivElement>(null);
@@ -141,7 +135,7 @@ export function Dropdown({ value, onChange, options, label, icon, full, up, sm }
     return (
         <div ref={ref} className={`relative ${full ? 'w-full' : ''}`} onKeyDown={onKey}>
             <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen(o => !o)}
-                className={`flex ${sm ? 'h-10 px-3 text-xs' : 'h-12 px-4 text-sm'} items-center gap-2.5 whitespace-nowrap rounded-xl border bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] ${open ? 'border-[var(--z-fg)]' : 'border-[var(--z-line2)]'} ${full ? 'w-full' : ''} ${focus}`}>
+                className={`flex ${sm ? 'h-10 px-3 text-[13px]' : 'h-12 px-4 text-sm'} items-center gap-2.5 whitespace-nowrap rounded-xl border bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] ${open ? 'border-[var(--z-fg)]' : 'border-[var(--z-line2)]'} ${full ? 'w-full' : ''} ${focus}`}>
                 {icon && <span className={muted}>{icon}</span>}
                 <span className="flex-1 text-left">{selected.label}</span>
                 <ChevronDown size={16} className={`${muted} transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
@@ -164,6 +158,65 @@ export function Dropdown({ value, onChange, options, label, icon, full, up, sm }
     );
 }
 
+export function DeleteIconButton({ onClick, label = 'Delete project' }: { onClick: () => void; label?: string }) {
+    return (
+        <button type="button" onClick={onClick} aria-label={label} title={label} data-testid="button-delete-project"
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] hover:bg-[var(--z-soft)] ${focus}`}>
+            <Trash2 size={17} />
+        </button>
+    );
+}
+
+export function DeleteProjectDialog({ project, taskCount, close, onDeleted }: {
+    project: { id: string | number; name: string }; taskCount?: number; close: () => void; onDeleted?: () => void;
+}) {
+    const qc = useQueryClient();
+    const del = useDeleteProject();
+    const [typed, setTyped] = useState('');
+    const [error, setError] = useState('');
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !del.isPending && close();
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [close, del.isPending]);
+    const ok = typed.trim().toLowerCase() === project.name.trim().toLowerCase();
+
+    const submit = () => {
+        if (!ok || del.isPending) return;
+        setError('');
+        // Sends the id under both common parameter names so it matches your generated client.
+        del.mutate({ projectId: project.id, id: project.id } as any, {
+            onSuccess: () => { onDeleted?.(); close(); qc.invalidateQueries(); },
+            onError: () => setError('We couldn’t delete this project. Please try again.'),
+        });
+    };
+
+    return (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-black/60 p-4" onMouseDown={e => e.target === e.currentTarget && !del.isPending && close()}>
+            <div role="alertdialog" aria-modal="true" aria-labelledby="dp-title"
+                className="w-full max-w-[520px] rounded-2xl border border-[var(--z-line)] bg-[var(--z-surface)] p-8 text-[var(--z-fg)] shadow-2xl">
+                <span className="grid h-12 w-12 place-items-center rounded-xl border-2 border-[var(--z-fg)]"><TriangleAlert size={20} /></span>
+                <h2 id="dp-title" className="mt-5 text-2xl font-semibold tracking-tight">Delete “{project.name}”?</h2>
+                <p className="mt-2 text-sm text-[var(--z-muted)]">
+                    This permanently removes the project{taskCount ? ` and its ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}` : ''}. This can’t be undone.
+                </p>
+                <label className="mt-6 block text-sm font-medium">Type <b>{project.name}</b> to confirm
+                    <input autoFocus value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} placeholder={project.name}
+                        className={`${field} mt-2 font-normal`} />
+                </label>
+                {error && <p role="alert" className="mt-3 text-sm font-medium">{error}</p>}
+                <div className="mt-6 flex justify-end gap-3">
+                    <button onClick={close} disabled={del.isPending} className={`h-11 rounded-xl px-5 text-sm font-medium hover:bg-[var(--z-soft)] ${focus}`}>Cancel</button>
+                    <button onClick={submit} disabled={!ok || del.isPending} data-testid="button-confirm-delete"
+                        className={`flex h-11 items-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40 ${focus}`}>
+                        <Trash2 size={15} />{del.isPending ? 'Deleting…' : 'Delete permanently'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreate, activeLabel = 'Overview', children }: {
     eyebrow?: string; title: string; subtitle?: string; extra?: Extra; activeLabel?: string; children: ReactNode; onCreate?: () => void;
     search?: { value: string; onChange: (v: string) => void; placeholder?: string };
@@ -174,7 +227,7 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
     useEffect(() => { try { localStorage.setItem('zana-theme', theme); } catch { /* storage unavailable */ } }, [theme]);
     const [menu, setMenu] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
-    const iconBtn = `grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] hover:bg-[var(--z-soft)] sm:h-11 sm:w-11 ${focus}`;
+    const iconBtn = `grid h-11 w-11 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] hover:bg-[var(--z-soft)] ${focus}`;
     const next = theme === 'dark' ? 'light' : 'dark';
 
     return (
@@ -182,21 +235,19 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
             <ThemeStyle />
             <Sidebar open={menu} close={() => setMenu(false)} extra={extra} collapsed={collapsed} activeLabel={activeLabel} />
             <div className="min-w-0 flex-1">
-                <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-[var(--z-line)] bg-[var(--z-surface)] px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] text-[var(--z-fg)] sm:gap-4 sm:px-5 lg:px-8">
-                    <button className={`shrink-0 lg:hidden ${focus}`} onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
-                    <button className={`hidden h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] hover:bg-[var(--z-soft)] lg:grid ${focus}`}
+                <header className="sticky top-0 z-20 flex flex-wrap items-center gap-4 border-b border-[var(--z-line)] bg-[var(--z-surface)] px-5 py-4 text-[var(--z-fg)] lg:px-8">
+                    <button className={`lg:hidden ${focus}`} onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
+                    <button className={`hidden h-10 w-10 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] hover:bg-[var(--z-soft)] lg:grid ${focus}`}
                         onClick={() => setCollapsed(c => !c)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
                         {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
                     </button>
-
                     <div className="min-w-0 flex-1">
-                        {eyebrow && <div className={`truncate text-xs ${muted}`}>{eyebrow}</div>}
-                        <h1 className="truncate text-lg font-semibold tracking-tight sm:text-2xl">{title}</h1>
-                        {subtitle && <p className={`hidden truncate text-sm md:block ${muted}`}>{subtitle}</p>}
+                        {eyebrow && <div className={`text-xs ${muted}`}>{eyebrow}</div>}
+                        <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
+                        {subtitle && <p className={`hidden text-sm sm:block ${muted}`}>{subtitle}</p>}
                     </div>
-
                     {search && (
-                        <label className="relative hidden xl:block">
+                        <label className="relative hidden md:block">
                             <Search size={16} className={`absolute left-3 top-1/2 -translate-y-1/2 ${muted}`} />
                             <input value={search.value} onChange={e => search.onChange(e.target.value)} placeholder={search.placeholder ?? 'Search'}
                                 className={`h-11 w-64 rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] pl-9 pr-3 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] ${focus}`} />
@@ -207,18 +258,19 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
                     </button>
                     <button className={iconBtn} aria-label="Notifications"><Bell size={17} /></button>
                     {onCreate && (
-                        <button onClick={onCreate} data-testid="button-new-project" aria-label="Create project"
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--z-inv)] text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 sm:h-11 sm:w-auto sm:px-5 ${focus}`}>
-                            <Plus size={16} /> <span className="hidden sm:inline">Create project</span>
+                        <button onClick={onCreate} data-testid="button-new-project"
+                            className={`flex h-11 items-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 ${focus}`}>
+                            <Plus size={16} /> Create project
                         </button>
                     )}
-                </header>                <main className="mx-auto max-w-[1400px] space-y-5 p-5 lg:p-8">{children}</main>
+                </header>
+                <main className="mx-auto max-w-[1400px] space-y-5 p-5 lg:p-8">{children}</main>
             </div>
         </div>
     );
 }
 
-const field = 'h-12 w-full rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] px-4 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] outline-none focus:border-[var(--z-fg)] focus:ring-1 focus:ring-[var(--z-fg)]';
+export const field = 'h-12 w-full rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] px-4 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] outline-none focus:border-[var(--z-fg)] focus:ring-1 focus:ring-[var(--z-fg)]';
 
 export function NewProjectModal({ close, onCreated }: { close: () => void; onCreated: (id: string | number) => void }) {
     const qc = useQueryClient();

@@ -6,7 +6,7 @@ import { formatTimeAgo } from '@/lib/utils';
 import { ensureArray } from '@/lib/ensure-array';
 import { LoadingState } from '@/components/app/LoadingState';
 import { ErrorState } from '@/components/app/ErrorState';
-import { AppShell, Dropdown, NewProjectModal, statusOf, card, focus, initials, muted, type Extra, type ProjectX } from '@/components/app/AppShell';
+import { AppShell, DeleteIconButton, DeleteProjectDialog, Dropdown, NewProjectModal, statusOf, card, focus, initials, muted, type Extra, type ProjectX } from '@/components/app/AppShell';
 
 type P = ProjectX & { targetDate?: string };
 const sorts = { recent: 'Recently updated', due: 'Due date', progress: 'Progress', name: 'Name' } as const;
@@ -22,6 +22,7 @@ export default function Projects() {
     const [status, setStatus] = useState('all');
     const [sort, setSort] = useState<keyof typeof sorts>('recent');
     const [creating, setCreating] = useState(false);
+    const [toDelete, setToDelete] = useState<P | null>(null);
 
     const list = useMemo(() => ensureArray<P>(projects.data as P[]), [projects.data]);
     const shown = useMemo(() => {
@@ -72,7 +73,7 @@ export default function Projects() {
                             <article key={p.id} data-testid={`card-project-${p.id}`} className={`${card} flex flex-col p-6`}>
                                 <div className="flex items-start justify-between">
                                     <span className="grid h-12 w-12 place-items-center rounded-xl bg-[var(--z-inv)] text-[var(--z-invfg)]"><FolderKanban size={20} /></span>
-                                    <span className="rounded-full border border-[var(--z-fg)] px-3 py-1 text-xs font-medium capitalize">{statusOf(p)}</span>
+                                    <div className="flex items-center gap-2"><span className="rounded-full border border-[var(--z-fg)] px-3 py-1 text-xs font-medium capitalize">{statusOf(p)}</span><DeleteIconButton onClick={() => setToDelete(p)} label={`Delete ${p.name}`} /></div>
                                 </div>
                                 <h3 className="mt-5 text-xl font-semibold tracking-tight">{p.name}</h3>
                                 <p className={`mt-2 line-clamp-2 min-h-[2.75rem] text-sm ${muted}`}>{p.description || 'A focused space for the work ahead.'}</p>
@@ -112,6 +113,7 @@ export default function Projects() {
                 </div>
             )}
 
+            {toDelete && <DeleteProjectDialog project={toDelete} taskCount={toDelete.taskCount} close={() => setToDelete(null)} />}
             {creating && <NewProjectModal close={() => setCreating(false)} onCreated={id => setLocation(`/project/${id}`)} />}
         </AppShell>
     );
