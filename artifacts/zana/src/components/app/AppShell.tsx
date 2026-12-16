@@ -111,10 +111,10 @@ function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean
     );
 }
 
-export function Dropdown({ value, onChange, options, label, icon, full, up }: {
-    value: string; onChange: (v: string) => void; label: string; icon?: ReactNode; full?: boolean; up?: boolean;
+export function Dropdown({ value, onChange, options, label, icon, full, up, sm }: {
+    value: string; onChange: (v: string) => void; label: string; icon?: ReactNode; full?: boolean; up?: boolean; sm?: boolean;
     options: { value: string; label: string; hint?: string | number }[];
-}) {
+}){
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
     const ref = useRef<HTMLDivElement>(null);
@@ -141,7 +141,7 @@ export function Dropdown({ value, onChange, options, label, icon, full, up }: {
     return (
         <div ref={ref} className={`relative ${full ? 'w-full' : ''}`} onKeyDown={onKey}>
             <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen(o => !o)}
-                className={`flex h-12 items-center gap-2.5 whitespace-nowrap rounded-xl border bg-[var(--z-surface)] px-4 text-sm text-[var(--z-fg)] transition hover:border-[var(--z-fg)] ${open ? 'border-[var(--z-fg)]' : 'border-[var(--z-line2)]'} ${full ? 'w-full' : ''} ${focus}`}>
+                className={`flex ${sm ? 'h-10 px-3 text-xs' : 'h-12 px-4 text-sm'} items-center gap-2.5 whitespace-nowrap rounded-xl border bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] ${open ? 'border-[var(--z-fg)]' : 'border-[var(--z-line2)]'} ${full ? 'w-full' : ''} ${focus}`}>
                 {icon && <span className={muted}>{icon}</span>}
                 <span className="flex-1 text-left">{selected.label}</span>
                 <ChevronDown size={16} className={`${muted} transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
