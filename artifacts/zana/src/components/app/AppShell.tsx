@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCreateProject, useDeleteProject } from '@workspace/api-client-react';
 import type { Project } from '@workspace/api-client-react';
 import {
-    Activity as ActivityIcon, Bell, Check, CheckSquare, ChevronDown, FolderKanban, FolderPlus, LayoutGrid, Menu, Moon,
+    Activity as ActivityIcon, Bell, Check, CheckSquare, ChevronDown, FolderKanban, FolderPlus, LayoutGrid, LogOut, Menu, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, Trash2, TriangleAlert, Users, X, Zap,
 } from 'lucide-react';
 import { Link } from 'wouter';
+import { useSession } from '@/hooks/use-session';
 
 /* ---------- Optional fields: rendered only when the API returns them ---------- */
 export type ProjectX = Project & { completedTaskCount?: number; status?: string; members?: string[] };
@@ -41,7 +42,7 @@ const nav = [
     { label: 'Settings', href: '/', icon: Settings, section: 'Organization' },
 ];
 
-function Sidebar({ open, close, extra, collapsed, activeLabel, theme, onToggleTheme }: { open: boolean; close: () => void; extra: Extra; collapsed: boolean; activeLabel: string; theme: 'light' | 'dark'; onToggleTheme: () => void }) {
+function Sidebar({ open, close, extra, collapsed, activeLabel, theme, onToggleTheme, onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean; open: boolean; close: () => void; extra: Extra; collapsed: boolean; activeLabel: string; theme: 'light' | 'dark'; onToggleTheme: () => void }) {
     // On desktop the sidebar collapses to an icon rail; on mobile it is a slide-in drawer.
     const fade = `whitespace-nowrap transition-opacity duration-200 ${collapsed ? 'lg:pointer-events-none lg:opacity-0' : 'opacity-100 delay-100'}`;
     return (
@@ -97,12 +98,11 @@ function Sidebar({ open, close, extra, collapsed, activeLabel, theme, onToggleTh
                     {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
                 </button>
 
-                <div className="flex items-center gap-3 border-t border-neutral-800 pl-[8px] pt-4">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-neutral-800 text-xs font-semibold text-white">{initials(extra.userName ?? 'You')}</span>
-                    <span className={`min-w-0 flex-1 ${fade}`}>
-                        <span className="block truncate text-sm font-medium text-white">{extra.userName ?? 'Your account'}</span>
-                        <span className="block truncate text-xs text-neutral-400">{extra.userEmail ?? ''}</span>
-                    </span>
+                <div className="border-t border-neutral-800 pt-4">
+                    <button onClick={onLogout} disabled={loggingOut} title="Log out" data-testid="button-logout"
+                        className={`flex w-full items-center gap-3 rounded-xl px-[17px] py-2.5 text-sm text-neutral-200 hover:bg-neutral-900 disabled:opacity-50 ${focus}`}>
+                        <LogOut size={17} className="shrink-0" /><span className={fade}>{loggingOut ? 'Logging out…' : 'Log out'}</span>
+                    </button>
                 </div>
             </aside>
         </>
@@ -232,6 +232,17 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
     const [menu, setMenu] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
+    const qc = useQueryClient();
+    // Reuses whatever logout your session hook already exposes.
+    const session = useSession() as unknown as Record<string, any>;
+    const [loggingOut, setLoggingOut] = useState(false);
+    const signOut = async () => {
+        const fn = session.logout ?? session.signOut ?? session.logOut;
+        if (typeof fn !== 'function') return window.alert('Log out is not connected yet.');
+        setLoggingOut(true);
+        try { await fn(); qc.clear(); window.location.assign('/signin'); }
+        catch { setLoggingOut(false); window.alert('Could not log out. Please try again.'); }
+    };
     const toggleTheme = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'));
     const next = theme === 'dark' ? 'light' : 'dark';
     const iconBtn = `h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] hover:bg-[var(--z-soft)] sm:h-11 sm:w-11 ${focus}`;
@@ -239,7 +250,7 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
     return (
         <div className="zana-app flex min-h-screen bg-[var(--z-bg)] text-[var(--z-fg)] antialiased" data-theme={theme}>
             <ThemeStyle />
-            <Sidebar open={menu} close={() => setMenu(false)} extra={extra} collapsed={collapsed} activeLabel={activeLabel} theme={theme} onToggleTheme={toggleTheme} />
+            <Sidebar open={menu} close={() => setMenu(false)} extra={extra} collapsed={collapsed} activeLabel={activeLabel} theme={theme} onToggleTheme={toggleTheme} onLogout={signOut} loggingOut={loggingOut} />
             <div className="min-w-0 flex-1">
                 <header className="sticky top-0 z-20 border-b border-[var(--z-line)] bg-[var(--z-surface)] text-[var(--z-fg)]">
                     <div className="flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5 sm:py-4 lg:px-8">
