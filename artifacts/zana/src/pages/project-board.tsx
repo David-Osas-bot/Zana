@@ -87,63 +87,67 @@ export function ProjectBoardView({ project, tasks, onAddTask, onStatusChange, on
 
       {/* Header card */}
       <section className={`${card} overflow-hidden`}>
-        <div className="p-6 lg:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="p-5 sm:p-6 lg:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-3xl font-semibold tracking-tight">{project.name}</h2>
+                <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{project.name}</h2>
                 <span className="rounded-full border border-[var(--z-fg)] px-3 py-1 text-xs font-medium capitalize">{project.status ?? 'Active'}</span>
               </div>
-              {project.description && <p className={`mt-3 max-w-3xl text-sm ${muted}`}>{project.description}</p>}
+              {project.description && <p className={`mt-3 line-clamp-3 max-w-3xl text-sm leading-relaxed sm:line-clamp-none ${muted}`}>{project.description}</p>}
               <div className={`mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs ${muted}`}>
                 {project.dueDate && <span className="flex items-center gap-2"><Calendar size={14} />Due {fmt(project.dueDate)}</span>}
                 <span className="flex items-center gap-2"><Users size={14} />{members.length || 1} {members.length === 1 || !members.length ? 'collaborator' : 'collaborators'}</span>
                 {project.createdAt && <span>Created {fmt(project.createdAt)}</span>}
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex -space-x-2">{members.slice(0, 4).map(m => <span key={m.name} className="rounded-full border-2 border-[var(--z-surface)]"><Avatar name={m.name} /></span>)}</div>
-              <button onClick={() => (onSettings ? onSettings() : setShowSettings(true))} data-testid="button-project-settings" className={`flex h-11 items-center gap-2 rounded-xl border border-[var(--z-line2)] px-4 text-sm font-medium hover:bg-[var(--z-soft)] ${focus}`}><Settings2 size={16} />Settings</button>
+            <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
+              <div className="hidden -space-x-2 sm:flex">{members.slice(0, 4).map(m => <span key={m.name} className="rounded-full border-2 border-[var(--z-surface)]"><Avatar name={m.name} /></span>)}</div>
+              <button onClick={() => (onSettings ? onSettings() : setShowSettings(true))} data-testid="button-project-settings" aria-label="Project settings" title="Project settings" className={`flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--z-line2)] text-sm font-medium hover:bg-[var(--z-soft)] sm:w-auto sm:px-4 ${focus}`}><Settings2 size={16} /><span className="hidden sm:inline">Settings</span></button>
               <DeleteIconButton onClick={() => setConfirmDelete(true)} />
-              <button onClick={() => onAddTask()} data-testid="button-new-task" className={`flex h-11 items-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 ${focus}`}><Plus size={16} />Add task</button>
+              <button onClick={() => onAddTask()} data-testid="button-new-task" className={`order-first flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 sm:order-last sm:flex-none ${focus}`}><Plus size={16} />Add task</button>
             </div>
           </div>
         </div>
         <dl className="grid grid-cols-2 divide-x divide-y divide-[var(--z-line)] border-t border-[var(--z-line)] lg:grid-cols-4 lg:divide-y-0">
           {[['Overall progress', `${pct}%`], ['Open tasks', total - done], ['Completed', done], ['Total tasks', total]].map(([l, v]) => (
-            <div key={l} className="px-6 py-5 lg:px-8"><dd className="text-2xl font-semibold tabular-nums">{v}</dd><dt className={`mt-1 text-xs ${muted}`}>{l}</dt></div>
+            <div key={l} className="px-5 py-4 sm:px-6 sm:py-5 lg:px-8">
+              <dd className="text-xl font-semibold tabular-nums sm:text-2xl">{v}</dd>
+              <dt className={`mt-1 text-xs ${muted}`}>{l}</dt>
+              {l === 'Overall progress' && <div className="mt-3 h-1 rounded-full bg-[var(--z-line)]"><div className="h-full rounded-full bg-[var(--z-fg)] transition-all duration-500" style={{ width: `${pct}%` }} /></div>}
+            </div>
           ))}
         </dl>
       </section>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" className="flex rounded-xl border border-[var(--z-line)] bg-[var(--z-surface)] p-1">
+      <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
+        <div role="tablist" className="col-span-2 flex rounded-xl border border-[var(--z-line)] bg-[var(--z-surface)] p-1 sm:col-auto">
           {([['board', 'Board', <LayoutGrid size={15} key="b" />], ['list', 'List', <List size={15} key="l" />]] as const).map(([k, l, i]) => (
             <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)}
-              className={`flex h-10 items-center gap-2 rounded-lg px-4 text-sm ${focus} ${view === k ? 'bg-[var(--z-inv)] font-semibold text-[var(--z-invfg)]' : 'text-[var(--z-muted)] hover:text-[var(--z-fg)]'}`}>{i}{l}</button>
+              className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm sm:flex-none ${focus} ${view === k ? 'bg-[var(--z-inv)] font-semibold text-[var(--z-invfg)]' : 'text-[var(--z-muted)] hover:text-[var(--z-fg)]'}`}>{i}{l}</button>
           ))}
         </div>
-        <label className="relative min-w-[220px] flex-1">
+        <label className="relative col-span-2 min-w-[220px] sm:col-span-1 sm:flex-1">
           <Search size={16} className={`absolute left-4 top-1/2 -translate-y-1/2 ${muted}`} />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search this project…"
             className={`h-12 w-full rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] pl-10 pr-4 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] ${focus}`} />
         </label>
-        <Dropdown label="Filter by assignee" icon={<Users size={16} />} value={who} onChange={setWho}
-          options={[{ value: 'all', label: 'All assignees' }, ...members.map(m => ({ value: m.name, label: m.name }))]} />
-        <Dropdown label="Sort tasks" icon={<ArrowUpDown size={16} />} value={sort} onChange={setSort}
-          options={[{ value: 'manual', label: 'Manual order' }, { value: 'due', label: 'Due date' }, { value: 'priority', label: 'Priority' }]} />
+        <div className="min-w-0"><Dropdown full label="Filter by assignee" icon={<Users size={16} />} value={who} onChange={setWho}
+          options={[{ value: 'all', label: 'All assignees' }, ...members.map(m => ({ value: m.name, label: m.name }))]} /></div>
+        <div className="min-w-0"><Dropdown full end label="Sort tasks" icon={<ArrowUpDown size={16} />} value={sort} onChange={setSort}
+          options={[{ value: 'manual', label: 'Manual order' }, { value: 'due', label: 'Due date' }, { value: 'priority', label: 'Priority' }]} /></div>
       </div>
 
       {view === 'board' ? (
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-3 sm:-mx-5 sm:scroll-px-5 sm:px-5 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-0">
           {columns.map(c => {
             const items = shown.filter(t => t.status === c.key);
             return (
               <section key={c.key} aria-label={c.label}
                 onDragOver={e => { e.preventDefault(); setOver(c.key); }} onDragLeave={() => setOver(null)}
                 onDrop={() => { const t = tasks.find(x => x.id === dragId); if (t && t.status !== c.key) onStatusChange(t, c.key); setDragId(null); setOver(null); }}
-                className={`${card} flex min-h-[320px] flex-col p-4 transition ${over === c.key ? 'border-[var(--z-fg)]' : ''}`}>
+                className={`${card} flex min-h-[280px] w-[86%] shrink-0 snap-center flex-col p-4 transition sm:w-[calc(50%-0.5rem)] lg:min-h-[320px] lg:w-auto ${over === c.key ? 'border-[var(--z-fg)]' : ''}`}>
                 <header className="flex items-center gap-3 px-2 py-2">
                   {c.icon}<h3 className="font-semibold">{c.label}</h3>
                   <span className="rounded-full bg-[var(--z-soft)] px-2 py-0.5 text-xs tabular-nums">{items.length}</span>

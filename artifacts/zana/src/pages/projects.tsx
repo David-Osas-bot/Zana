@@ -44,16 +44,16 @@ export default function Projects() {
 
     return (
         <AppShell {...shellProps} onCreate={() => setCreating(true)}>
-            <div className={`${card} flex flex-wrap items-center gap-3 p-5`}>
-                <label className="relative min-w-[220px] flex-1">
+            <div className={`${card} grid grid-cols-2 gap-3 p-4 sm:flex sm:flex-wrap sm:items-center sm:p-5`}>
+                <label className="relative col-span-2 min-w-[220px] sm:col-span-1 sm:flex-1">
                     <Search size={16} className={`absolute left-4 top-1/2 -translate-y-1/2 ${muted}`} />
                     <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects…" className={`${ctl} w-full pl-10`} data-testid="input-search-projects" />
                 </label>
-                <Dropdown label="Filter by status" icon={<SlidersHorizontal size={16} />} value={status} onChange={setStatus}
-                    options={Object.entries(statusLabels).map(([value, label]) => ({ value, label, hint: counts[value] }))} />
-                <Dropdown label="Sort projects" icon={<ArrowUpDown size={16} />} value={sort} onChange={v => setSort(v as keyof typeof sorts)}
-                    options={Object.entries(sorts).map(([value, label]) => ({ value, label }))} />
-                <button onClick={() => setCreating(true)} className={`flex h-12 items-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 ${focus}`}>
+                <div className="min-w-0"><Dropdown full label="Filter by status" icon={<SlidersHorizontal size={16} />} value={status} onChange={setStatus}
+                    options={Object.entries(statusLabels).map(([value, label]) => ({ value, label, hint: counts[value] }))} /></div>
+                <div className="min-w-0"><Dropdown full end label="Sort projects" icon={<ArrowUpDown size={16} />} value={sort} onChange={v => setSort(v as keyof typeof sorts)}
+                    options={Object.entries(sorts).map(([value, label]) => ({ value, label }))} /></div>
+                <button onClick={() => setCreating(true)} className={`hidden h-12 items-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 sm:flex text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 ${focus}`}>
                     <Plus size={16} /> New project
                 </button>
             </div>
@@ -70,7 +70,7 @@ export default function Projects() {
                         const pct = p.taskCount ? Math.round((done / p.taskCount) * 100) : 0;
                         const members = p.members ?? [];
                         return (
-                            <article key={p.id} data-testid={`card-project-${p.id}`} className={`${card} flex flex-col p-6`}>
+                            <article key={p.id} data-testid={`card-project-${p.id}`} className={`${card} flex flex-col p-5 sm:p-6`}>
                                 <div className="flex items-start justify-between">
                                     <span className="grid h-12 w-12 place-items-center rounded-xl bg-[var(--z-inv)] text-[var(--z-invfg)]"><FolderKanban size={20} /></span>
                                     <div className="flex items-center gap-2"><span className="rounded-full border border-[var(--z-fg)] px-3 py-1 text-xs font-medium capitalize">{statusOf(p)}</span><DeleteIconButton onClick={() => setToDelete(p)} label={`Delete ${p.name}`} /></div>

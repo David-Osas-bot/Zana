@@ -41,14 +41,14 @@ const nav = [
     { label: 'Settings', href: '/', icon: Settings, section: 'Organization' },
 ];
 
-function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean; close: () => void; extra: Extra; collapsed: boolean; activeLabel: string }) {
+function Sidebar({ open, close, extra, collapsed, activeLabel, theme, onToggleTheme }: { open: boolean; close: () => void; extra: Extra; collapsed: boolean; activeLabel: string; theme: 'light' | 'dark'; onToggleTheme: () => void }) {
     // On desktop the sidebar collapses to an icon rail; on mobile it is a slide-in drawer.
     const fade = `whitespace-nowrap transition-opacity duration-200 ${collapsed ? 'lg:pointer-events-none lg:opacity-0' : 'opacity-100 delay-100'}`;
     return (
         <>
             <div className={`fixed inset-0 z-30 bg-black/60 transition-opacity duration-300 lg:hidden ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`} onClick={close} aria-hidden />
             <aside
-                className={`fixed inset-y-0 left-0 z-40 flex h-screen w-72 flex-col overflow-hidden border-r border-neutral-800 bg-black px-4 py-5 text-white transition-[transform,width] duration-300 ease-in-out lg:sticky lg:top-0 lg:translate-x-0 lg:self-start ${open ? 'translate-x-0' : '-translate-x-full'} ${collapsed ? 'lg:w-[84px]' : 'lg:w-72'}`}
+                className={`fixed inset-y-0 left-0 z-40 flex h-screen w-72 flex-col overflow-y-auto overflow-x-hidden lg:overflow-hidden border-r border-neutral-800 bg-black px-4 py-5 text-white transition-[transform,width] duration-300 ease-in-out lg:sticky lg:top-0 lg:translate-x-0 lg:self-start ${open ? 'translate-x-0' : '-translate-x-full'} ${collapsed ? 'lg:w-[84px]' : 'lg:w-72'}`}
             >
                 <div className="flex items-center justify-between pl-[6px]">
                     <div className="flex items-center gap-3">
@@ -93,6 +93,10 @@ function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean
                     <Link href="/" className={`mt-2 inline-block text-xs font-semibold text-white underline underline-offset-4 ${focus}`}>Review activity</Link>
                 </div>
 
+                <button onClick={onToggleTheme} className={`mb-3 flex items-center gap-3 rounded-xl border border-neutral-800 px-[17px] py-2.5 text-sm text-neutral-200 hover:bg-neutral-900 sm:hidden ${focus}`}>
+                    {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+                </button>
+
                 <div className="flex items-center gap-3 border-t border-neutral-800 pl-[8px] pt-4">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-neutral-800 text-xs font-semibold text-white">{initials(extra.userName ?? 'You')}</span>
                     <span className={`min-w-0 flex-1 ${fade}`}>
@@ -105,8 +109,8 @@ function Sidebar({ open, close, extra, collapsed, activeLabel }: { open: boolean
     );
 }
 
-export function Dropdown({ value, onChange, options, label, icon, full, up, sm }: {
-    value: string; onChange: (v: string) => void; label: string; icon?: ReactNode; full?: boolean; up?: boolean; sm?: boolean;
+export function Dropdown({ value, onChange, options, label, icon, full, up, sm, end }: {
+    value: string; onChange: (v: string) => void; label: string; icon?: ReactNode; full?: boolean; up?: boolean; sm?: boolean; end?: boolean;
     options: { value: string; label: string; hint?: string | number }[];
 }) {
     const [open, setOpen] = useState(false);
@@ -137,11 +141,11 @@ export function Dropdown({ value, onChange, options, label, icon, full, up, sm }
             <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen(o => !o)}
                 className={`flex ${sm ? 'h-10 px-3 text-[13px]' : 'h-12 px-4 text-sm'} items-center gap-2.5 whitespace-nowrap rounded-xl border bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] ${open ? 'border-[var(--z-fg)]' : 'border-[var(--z-line2)]'} ${full ? 'w-full' : ''} ${focus}`}>
                 {icon && <span className={muted}>{icon}</span>}
-                <span className="flex-1 text-left">{selected.label}</span>
+                <span className="flex-1 truncate text-left">{selected.label}</span>
                 <ChevronDown size={16} className={`${muted} transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
             </button>
             {open && (
-                <ul role="listbox" className={`absolute left-0 z-50 w-max min-w-full rounded-xl border border-[var(--z-line)] bg-[var(--z-surface)] p-1.5 shadow-xl ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
+                <ul role="listbox" className={`absolute z-50 w-max min-w-full max-w-[calc(100vw-2rem)] ${end ? 'right-0 sm:left-0 sm:right-auto' : 'left-0'} rounded-xl border border-[var(--z-line)] bg-[var(--z-surface)] p-1.5 shadow-xl ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
                     {options.map((o, i) => (
                         <li key={o.value} role="option" aria-selected={o.value === value}>
                             <button type="button" onMouseEnter={() => setActive(i)} onClick={() => pick(o.value)}
@@ -227,44 +231,60 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
     useEffect(() => { try { localStorage.setItem('zana-theme', theme); } catch { /* storage unavailable */ } }, [theme]);
     const [menu, setMenu] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
-    const iconBtn = `grid h-11 w-11 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] hover:bg-[var(--z-soft)] ${focus}`;
+    const [searchOpen, setSearchOpen] = useState(false);
+    const toggleTheme = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'));
     const next = theme === 'dark' ? 'light' : 'dark';
+    const iconBtn = `h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] hover:bg-[var(--z-soft)] sm:h-11 sm:w-11 ${focus}`;
 
     return (
         <div className="zana-app flex min-h-screen bg-[var(--z-bg)] text-[var(--z-fg)] antialiased" data-theme={theme}>
             <ThemeStyle />
-            <Sidebar open={menu} close={() => setMenu(false)} extra={extra} collapsed={collapsed} activeLabel={activeLabel} />
+            <Sidebar open={menu} close={() => setMenu(false)} extra={extra} collapsed={collapsed} activeLabel={activeLabel} theme={theme} onToggleTheme={toggleTheme} />
             <div className="min-w-0 flex-1">
-                <header className="sticky top-0 z-20 flex flex-wrap items-center gap-4 border-b border-[var(--z-line)] bg-[var(--z-surface)] px-5 py-4 text-[var(--z-fg)] lg:px-8">
-                    <button className={`lg:hidden ${focus}`} onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={20} /></button>
-                    <button className={`hidden h-10 w-10 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] hover:bg-[var(--z-soft)] lg:grid ${focus}`}
-                        onClick={() => setCollapsed(c => !c)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-                        {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-                    </button>
-                    <div className="min-w-0 flex-1">
-                        {eyebrow && <div className={`text-xs ${muted}`}>{eyebrow}</div>}
-                        <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
-                        {subtitle && <p className={`hidden text-sm sm:block ${muted}`}>{subtitle}</p>}
-                    </div>
-                    {search && (
-                        <label className="relative hidden md:block">
-                            <Search size={16} className={`absolute left-3 top-1/2 -translate-y-1/2 ${muted}`} />
-                            <input value={search.value} onChange={e => search.onChange(e.target.value)} placeholder={search.placeholder ?? 'Search'}
-                                className={`h-11 w-64 rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] pl-9 pr-3 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] ${focus}`} />
-                        </label>
-                    )}
-                    <button onClick={() => setTheme(next)} className={iconBtn} title={`Switch to ${next} mode`} aria-label={`Switch to ${next} mode`}>
-                        {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-                    </button>
-                    <button className={iconBtn} aria-label="Notifications"><Bell size={17} /></button>
-                    {onCreate && (
-                        <button onClick={onCreate} data-testid="button-new-project"
-                            className={`flex h-11 items-center gap-2 rounded-xl bg-[var(--z-inv)] px-5 text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 ${focus}`}>
-                            <Plus size={16} /> Create project
+                <header className="sticky top-0 z-20 border-b border-[var(--z-line)] bg-[var(--z-surface)] text-[var(--z-fg)]">
+                    <div className="flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5 sm:py-4 lg:px-8">
+                        <button className={`grid lg:hidden ${iconBtn}`} onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={18} /></button>
+                        <button className={`hidden h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] text-[var(--z-fg)] transition hover:border-[var(--z-fg)] hover:bg-[var(--z-soft)] lg:grid ${focus}`}
+                            onClick={() => setCollapsed(c => !c)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+                            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
                         </button>
+                        <div className="min-w-0 flex-1 pl-1 sm:pl-0">
+                            {eyebrow && <div className={`truncate text-[11px] sm:text-xs ${muted}`}>{eyebrow}</div>}
+                            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight sm:text-2xl">{title}</h1>
+                            {subtitle && <p className={`hidden truncate text-sm sm:block ${muted}`}>{subtitle}</p>}
+                        </div>
+                        {search && (
+                            <>
+                                <label className="relative hidden md:block">
+                                    <Search size={16} className={`absolute left-3 top-1/2 -translate-y-1/2 ${muted}`} />
+                                    <input value={search.value} onChange={e => search.onChange(e.target.value)} placeholder={search.placeholder ?? 'Search'}
+                                        className={`h-11 w-64 rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] pl-9 pr-3 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] ${focus}`} />
+                                </label>
+                                <button className={`grid md:hidden ${iconBtn}`} onClick={() => setSearchOpen(o => !o)} aria-label="Search" aria-expanded={searchOpen}><Search size={17} /></button>
+                            </>
+                        )}
+                        <button onClick={toggleTheme} className={`hidden sm:grid ${iconBtn}`} title={`Switch to ${next} mode`} aria-label={`Switch to ${next} mode`}>
+                            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+                        </button>
+                        <button className={`grid ${iconBtn}`} aria-label="Notifications"><Bell size={17} /></button>
+                        {onCreate && (
+                            <button onClick={onCreate} data-testid="button-new-project" aria-label="Create project"
+                                className={`flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--z-inv)] text-sm font-semibold text-[var(--z-invfg)] hover:opacity-80 sm:h-11 sm:w-auto sm:px-5 ${focus}`}>
+                                <Plus size={17} /><span className="hidden sm:inline">Create project</span>
+                            </button>
+                        )}
+                    </div>
+                    {search && searchOpen && (
+                        <div className="border-t border-[var(--z-line)] px-4 py-3 md:hidden">
+                            <label className="relative block">
+                                <Search size={16} className={`absolute left-4 top-1/2 -translate-y-1/2 ${muted}`} />
+                                <input autoFocus value={search.value} onChange={e => search.onChange(e.target.value)} placeholder={search.placeholder ?? 'Search'}
+                                    className={`h-11 w-full rounded-xl border border-[var(--z-line2)] bg-[var(--z-surface)] pl-10 pr-4 text-sm text-[var(--z-fg)] placeholder:text-[var(--z-muted)] ${focus}`} />
+                            </label>
+                        </div>
                     )}
                 </header>
-                <main className="mx-auto max-w-[1400px] space-y-5 p-5 lg:p-8">{children}</main>
+                <main className="mx-auto max-w-[1400px] space-y-4 p-4 sm:space-y-5 sm:p-5 lg:p-8">{children}</main>
             </div>
         </div>
     );
