@@ -7,7 +7,7 @@ import {
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, Trash2, TriangleAlert, Users, X, Zap,
 } from 'lucide-react';
 import { Link } from 'wouter';
-import { useSession } from '@/hooks/use-session';
+import { signOutRequest } from '@/lib/auth';
 
 /* ---------- Optional fields: rendered only when the API returns them ---------- */
 export type ProjectX = Project & { completedTaskCount?: number; status?: string; members?: string[] };
@@ -233,14 +233,10 @@ export function AppShell({ eyebrow, title, subtitle, extra = {}, search, onCreat
     const [collapsed, setCollapsed] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const qc = useQueryClient();
-    // Reuses whatever logout your session hook already exposes.
-    const session = useSession() as unknown as Record<string, any>;
     const [loggingOut, setLoggingOut] = useState(false);
     const signOut = async () => {
-        const fn = session.logout ?? session.signOut ?? session.logOut;
-        if (typeof fn !== 'function') return window.alert('Log out is not connected yet.');
         setLoggingOut(true);
-        try { await fn(); qc.clear(); window.location.assign('/signin'); }
+        try { await signOutRequest(); qc.clear(); window.location.href = '/'; }
         catch { setLoggingOut(false); window.alert('Could not log out. Please try again.'); }
     };
     const toggleTheme = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'));

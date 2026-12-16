@@ -165,11 +165,8 @@ export default function Navbar() {
                     <ThemeToggle />
                 </div>
 
-                {/* Mobile / tablet actions */}
+                {/* Mobile / tablet actions: Log in now lives inside the menu */}
                 <div className="flex items-center gap-2 lg:hidden">
-                    <Link href="/signin" className={outlineButton} data-testid="link-nav-login-mobile">
-                        Log in
-                    </Link>
                     <ThemeToggle />
                     <button
                         type="button"
@@ -212,14 +209,24 @@ export default function Navbar() {
                             </a>
                         ))}
                     </div>
-                    <Link
-                        href="/signup"
-                        onClick={close}
-                        className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-xl bg-neutral-900 text-base font-medium text-white transition-colors hover:bg-neutral-700 dark:bg-neutral-50 dark:text-neutral-900 dark:hover:bg-neutral-200"
-                        data-testid="link-mobile-signup"
-                    >
-                        Sign up
-                    </Link>
+                    <div className="mt-6 flex flex-col gap-3 border-t border-neutral-900/10 pt-6 dark:border-white/10">
+                        <Link
+                            href="/signup"
+                            onClick={close}
+                            className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-neutral-900 text-base font-medium text-white transition-colors hover:bg-neutral-700 dark:bg-neutral-50 dark:text-neutral-900 dark:hover:bg-neutral-200"
+                            data-testid="link-mobile-signup"
+                        >
+                            Sign up
+                        </Link>
+                        <Link
+                            href="/signin"
+                            onClick={close}
+                            className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-neutral-900/15 text-base font-medium text-neutral-900 transition-colors hover:bg-neutral-900/5 dark:border-white/15 dark:text-neutral-50 dark:hover:bg-white/5"
+                            data-testid="link-mobile-login"
+                        >
+                            Log in
+                        </Link>
+                    </div>
                 </nav>
             )}
         </header>
