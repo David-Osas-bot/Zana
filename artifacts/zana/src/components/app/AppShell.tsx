@@ -35,11 +35,11 @@ export const statusOf = (p: ProjectX) =>
 
 const nav = [
     { label: 'Overview', href: '/', icon: LayoutGrid, section: 'Workspace' },
-    { label: 'My tasks', href: '/', icon: CheckSquare, section: 'Workspace' },
+    { label: 'My tasks', href: '/tasks', icon: CheckSquare, section: 'Workspace' },
     { label: 'Projects', href: '/projects', icon: FolderKanban, section: 'Workspace' },
-    { label: 'Team members', href: '/', icon: Users, section: 'Organization' },
-    { label: 'Activity', href: '/', icon: ActivityIcon, section: 'Organization' },
-    { label: 'Settings', href: '/', icon: Settings, section: 'Organization' },
+    { label: 'Team members', href: '/team', icon: Users, section: 'Organization' },
+    { label: 'Activity', href: '/activity', icon: ActivityIcon, section: 'Organization' },
+    { label: 'Settings', href: '/settings', icon: Settings, section: 'Organization' },
 ];
 
 function Sidebar({ open, close, extra, collapsed, activeLabel, theme, onToggleTheme, onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean; open: boolean; close: () => void; extra: Extra; collapsed: boolean; activeLabel: string; theme: 'light' | 'dark'; onToggleTheme: () => void }) {
